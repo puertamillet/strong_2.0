@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { choose, confirmDialog, notify } from '../lib/dialog'
-import { CardioProfile, CardioSteps } from '../components/CardioPlan'
+import { CardioSteps, CardioStrip } from '../components/CardioPlan'
 import { ReorderList } from '../components/ReorderList'
 import { Icon } from '../components/icons'
 import { CloseButton } from '../components/Sheet'
@@ -298,7 +298,7 @@ function CardioSection() {
                 {sessionSummary(s.blocks)}
                 {top && ` · hasta ${INTENSITIES[top].name.toLowerCase()}`}
               </span>
-              <CardioProfile blocks={s.blocks} height={30} />
+              <CardioStrip blocks={s.blocks} height={10} />
               {run?.sessionId === s.id ? (
                 <span className="small-text link">En marcha</span>
               ) : (
@@ -335,7 +335,7 @@ function CardioSection() {
               {[preview.machine, sessionSummary(preview.blocks)].filter(Boolean).join(' · ')}
               {last?.get(preview.id) && ` · Última: ${fmtShortDate(last.get(preview.id)!.startedAt)}`}
             </p>
-            <CardioProfile blocks={preview.blocks} />
+            <CardioStrip blocks={preview.blocks} height={14} />
             {preview.note && <p className="sticky-note pre-line">{preview.note}</p>}
             <CardioSteps blocks={preview.blocks} />
             <button className="btn primary full" onClick={() => void start(preview)}>

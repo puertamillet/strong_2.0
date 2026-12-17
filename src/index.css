@@ -2402,20 +2402,41 @@ details.table-view summary {
   gap: 4px 10px;
 }
 
-/* The session at a glance: a bar per step, as wide as it lasts and as tall as it is hard. */
-.cardio-profile {
-  display: block;
+/* The session at a glance: a strip with a piece per step, as wide as it lasts, all the same height. */
+.cardio-strip {
+  position: relative;
+  flex-shrink: 0;
   width: 100%;
-  overflow: visible;
 }
 
-.cardio-profile rect.done {
+.cardio-strip-steps {
+  display: flex;
+  gap: 2px; /* GAP in CardioPlan.tsx */
+  height: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.cardio-strip-steps > span {
+  flex-basis: 0;
+  min-width: 2px;
+  border-radius: 2px;
+}
+
+.cardio-strip-steps > span.done {
   opacity: 0.28;
 }
 
-.cardio-marker {
-  stroke: var(--text);
-  stroke-width: 2;
+/* Where the session is: a line a little taller than the strip, cut out from it by the card's colour. */
+.cardio-strip-marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--surface);
 }
 
 .cardio-preview {

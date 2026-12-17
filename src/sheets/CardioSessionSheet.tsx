@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { CardioProfile } from '../components/CardioPlan'
+import { CardioStrip } from '../components/CardioPlan'
 import { DurationWheels } from '../components/DurationWheels'
 import { Icon } from '../components/icons'
 import { CloseButton, Sheet } from '../components/Sheet'
@@ -227,7 +227,7 @@ function CardioSessionEditor({ id }: { id: string }) {
 
           {draft.blocks.length > 0 && (
             <div className="cardio-edit-summary">
-              <CardioProfile blocks={draft.blocks} height={44} />
+              <CardioStrip blocks={draft.blocks} />
               <span className="muted small-text">{sessionSummary(draft.blocks)}</span>
             </div>
           )}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { CardioProfile, CardioSteps, IntensityChip } from '../components/CardioPlan'
+import { CardioSteps, CardioStrip, IntensityChip } from '../components/CardioPlan'
 import { Icon } from '../components/icons'
 import { CloseButton, MinimizeButton, Sheet } from '../components/Sheet'
 import type { CardioLog } from '../db'
@@ -182,7 +182,7 @@ function CardioRunView({ run }: { run: CardioRun }) {
       )}
 
       <section className="card cardio-plan">
-        <CardioProfile blocks={run.blocks} at={at} />
+        <CardioStrip blocks={run.blocks} at={at} height={16} />
         <div className="cardio-plan-foot">
           <span className="muted small-text">
             {over ? `${steps.length} de ${steps.length} pasos` : `Paso ${index + 1} de ${steps.length} · quedan ${fmtClock(total - at)}`}

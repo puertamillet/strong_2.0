@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { CardioProfile, CardioSteps } from '../components/CardioPlan'
+import { CardioSteps, CardioStrip } from '../components/CardioPlan'
 import { NumInput } from '../components/NumInput'
 import { CloseButton, Sheet } from '../components/Sheet'
 import { db, type CardioLog } from '../db'
@@ -257,7 +257,7 @@ export function CardioLogRoute() {
                 <h2>La sesión</h2>
                 <span className="muted small-text">Como está ahora</span>
               </div>
-              <CardioProfile blocks={session.blocks} />
+              <CardioStrip blocks={session.blocks} />
               <CardioSteps blocks={session.blocks} />
             </section>
           )}
