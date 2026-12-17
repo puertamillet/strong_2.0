@@ -16,6 +16,7 @@ import {
   type ImportSummary,
 } from '../lib/backup'
 import { setBodyFigure, useBodyFigure } from '../lib/bodyFigure'
+import { exportCardioCsv } from '../lib/cardio'
 import { exerciseLabel } from '../lib/exercises'
 import { fmtDate, fmtDateTime } from '../lib/format'
 import { setKeepAwake, useKeepAwakeSetting, wakeLockSupported } from '../lib/keepAwake'
@@ -85,12 +86,14 @@ function errorText(e: unknown): string {
 export function SettingsPage() {
   const navigate = useNavigate()
   const counts = useLiveQuery(async () => {
-    const [workouts, exercises, templates] = await Promise.all([
+    const [workouts, exercises, templates, cardio, cardioSessions] = await Promise.all([
       db.workouts.count(),
       db.exercises.count(),
       db.templates.count(),
+      db.cardioLogs.count(),
+      db.cardioSessions.count(),
     ])
-    return { workouts, exercises, templates }
+    return { workouts, exercises, templates, cardio, cardioSessions }
   }, [])
   const keepAwake = useKeepAwakeSetting()
   const push = usePushStatus()
@@ -165,6 +168,16 @@ export function SettingsPage() {
     }
   }
 
+  async function onExportCardio() {
+    setStatus({ kind: 'busy', text: 'Generando CSV…' })
+    try {
+      await saveFile(`strong2-cardio-${fileStamp()}.csv`, await exportCardioCsv(), 'text/csv')
+      setStatus({ kind: 'idle' })
+    } catch (e) {
+      setStatus({ kind: 'error', text: (e as Error).message })
+    }
+  }
+
   async function onBackup() {
     setStatus({ kind: 'busy', text: 'Preparando la copia…' })
     try {
@@ -211,7 +224,7 @@ export function SettingsPage() {
   async function onDeleteAll() {
     const first = await confirmDialog({
       title: '¿Borrar todos los datos?',
-      message: 'Se borrarán los entrenos, las plantillas y los ejercicios de este dispositivo.',
+      message: 'Se borrarán los entrenos, las plantillas, los ejercicios y el cardio de este dispositivo.',
       confirm: 'Borrar todo',
       danger: true,
     })
@@ -490,6 +503,13 @@ export function SettingsPage() {
         <button className="btn full" disabled={busy} onClick={onExportCsv}>
           Exportar entrenos a CSV (formato Strong)
         </button>
+        <button className="btn full" disabled={busy || !counts?.cardioSessions} onClick={onExportCardio}>
+          Exportar sesiones de cardio (CSV)
+        </button>
+        <p className="muted small-text">
+          La copia completa lleva también el cardio. El CSV de cardio tiene una fila por paso y se importa en Entrenar →
+          Cardio.
+        </p>
       </section>
 
       {status.kind !== 'idle' && (
@@ -501,7 +521,8 @@ export function SettingsPage() {
       <section className="card settings-section">
         <h2>Datos</h2>
         <p className="muted small-text">
-          {counts?.workouts ?? 0} entrenos · {counts?.templates ?? 0} plantillas · {counts?.exercises ?? 0} ejercicios
+          {counts?.workouts ?? 0} entrenos · {counts?.templates ?? 0} plantillas · {counts?.exercises ?? 0} ejercicios ·{' '}
+          {counts?.cardio ?? 0} de cardio
           <br />
           {isNativeApp
             ? 'Los datos se guardan en esta app: si la borras del iPhone, se borran con ella.'

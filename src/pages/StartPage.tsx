@@ -1,17 +1,31 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { choose } from '../lib/dialog'
+import { choose, confirmDialog, notify } from '../lib/dialog'
+import { CardioProfile, CardioSteps } from '../components/CardioPlan'
 import { ReorderList } from '../components/ReorderList'
 import { Icon } from '../components/icons'
 import { CloseButton } from '../components/Sheet'
-import { db, type Template } from '../db'
+import { db, type CardioLog, type CardioSession, type Template } from '../db'
+import {
+  applyCardioImport,
+  hardest,
+  INTENSITIES,
+  lastLogs,
+  newLog,
+  prepareCardioImport,
+  sessionSummary,
+  sortCardioSessions,
+  totalSeconds,
+} from '../lib/cardio'
+import { cardioRun, useCardioRun } from '../lib/cardioRun'
 import { exerciseLabel } from '../lib/exercises'
 import { useFilming } from '../lib/filming'
 import { fmtDuration, fmtShortDate } from '../lib/format'
 import { restTimer } from '../lib/restTimer'
 import { SHOW_SET_ONCE } from '../lib/setOnce'
 import { useOpenSheet } from '../lib/sheets'
+import { CardioLogForm } from '../sheets/CardioLogSheet'
 import { saveTemplateOrder, sortTemplates } from '../lib/templateOrder'
 import { templateStats, type TemplateStats } from '../lib/templateStats'
 import { discardWorkout, getActiveWorkout, startWorkout } from '../lib/workouts'
@@ -111,6 +125,8 @@ export function StartPage() {
         )}
       </ReorderList>
 
+      <CardioSection />
+
       {preview && (
         <TemplatePreview
           template={preview}
@@ -181,5 +197,175 @@ function TemplatePreview({ template, names, stats, onClose, onEdit, onStart }: P
         </button>
       </div>
     </div>
+  )
+}
+
+/**
+ * Cardio in Entrenar: the sessions, each one opening its preview (Empezar, Ya la he hecho, Editar),
+ * Nueva to make one and Importar to load them from a CSV (lib/cardio).
+ */
+function CardioSection() {
+  const openSheet = useOpenSheet()
+  const sessions = useLiveQuery(async () => sortCardioSessions(await db.cardioSessions.toArray()), [])
+  const last = useLiveQuery(async () => lastLogs(await db.cardioLogs.toArray()), [])
+  const run = useCardioRun()
+  const [preview, setPreview] = useState<CardioSession | null>(null)
+  const [logging, setLogging] = useState<CardioLog | null>(null)
+
+  async function onImport(file: File) {
+    try {
+      const plan = await prepareCardioImport(await file.text())
+      const n = plan.sessions.length
+      const ok = await confirmDialog({
+        title: `¿Importar ${n} ${n === 1 ? 'sesión' : 'sesiones'} de cardio?`,
+        message: [
+          plan.sessions.map((s) => `«${s.name}» (${sessionSummary(s.blocks)})`).join(', ') + '.',
+          plan.replaced.length ? `Sustituyen a las que ya tienes con el mismo nombre: ${plan.replaced.join(', ')}.` : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+        confirm: 'Importar',
+      })
+      if (ok) await applyCardioImport(plan)
+    } catch (e) {
+      await notify('No se ha podido importar', (e as Error).message)
+    }
+  }
+
+  async function start(session: CardioSession) {
+    setPreview(null)
+    if (run) {
+      const choice = await choose(
+        'Ya tienes una sesión de cardio en marcha',
+        [
+          { label: 'Seguir con ella', value: 'resume', style: 'primary' },
+          { label: 'Descartarla y empezar esta', value: 'discard', style: 'danger' },
+          { label: 'Cancelar', value: null },
+        ],
+        `«${run.name}» sigue abierta.`,
+      )
+      if (choice === 'resume') openSheet('/cardio-run')
+      if (choice !== 'discard') return
+    }
+    cardioRun.start(session)
+    openSheet('/cardio-run')
+  }
+
+  return (
+    <>
+      <div className="section-head">
+        <h2>Cardio</h2>
+        <span className="section-actions">
+          {/* A label, not a button that clicks the field: the iPhone opens Files only from a tap on it. */}
+          <label className="link strong">
+            Importar
+            <input
+              type="file"
+              accept=".csv,text/csv,text/comma-separated-values"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) void onImport(f)
+              }}
+            />
+          </label>
+          <button className="link strong" onClick={() => openSheet('/cardio/new')}>
+            ＋ Nueva
+          </button>
+        </span>
+      </div>
+
+      {sessions?.length === 0 && (
+        <p className="empty">Aún no tienes sesiones de cardio. Crea una, o impórtala de un CSV con una fila por paso.</p>
+      )}
+
+      <div className="template-grid">
+        {sessions?.map((s) => {
+          const top = hardest(s.blocks)
+          const done = last?.get(s.id)
+          return (
+            <button key={s.id} className="card template-card cardio-card" onClick={() => setPreview(s)}>
+              <span className="cardio-card-title">
+                <strong>{s.name}</strong>
+                {s.machine && (
+                  <span className="tags">
+                    <span className="tag">{s.machine}</span>
+                  </span>
+                )}
+              </span>
+              <span className="muted small-text">
+                {sessionSummary(s.blocks)}
+                {top && ` · hasta ${INTENSITIES[top].name.toLowerCase()}`}
+              </span>
+              <CardioProfile blocks={s.blocks} height={30} />
+              {run?.sessionId === s.id ? (
+                <span className="small-text link">En marcha</span>
+              ) : (
+                done && <span className="muted small-text">Última: {fmtShortDate(done.startedAt)}</span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      {preview && (
+        <div className="dialog-backdrop" onClick={() => setPreview(null)}>
+          <div
+            className="dialog template-preview cardio-preview"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cardio-preview-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="preview-head">
+              <CloseButton onClick={() => setPreview(null)} />
+              <h2 id="cardio-preview-title">{preview.name}</h2>
+              <button
+                className="link strong"
+                onClick={() => {
+                  setPreview(null)
+                  openSheet(`/cardio/${preview.id}`)
+                }}
+              >
+                Editar
+              </button>
+            </div>
+            <p className="muted small-text">
+              {[preview.machine, sessionSummary(preview.blocks)].filter(Boolean).join(' · ')}
+              {last?.get(preview.id) && ` · Última: ${fmtShortDate(last.get(preview.id)!.startedAt)}`}
+            </p>
+            <CardioProfile blocks={preview.blocks} />
+            {preview.note && <p className="sticky-note pre-line">{preview.note}</p>}
+            <CardioSteps blocks={preview.blocks} />
+            <button className="btn primary full" onClick={() => void start(preview)}>
+              Empezar
+            </button>
+            <button
+              className="btn full"
+              onClick={() => {
+                setPreview(null)
+                setLogging(newLog(preview, Date.now(), Math.round(totalSeconds(preview.blocks) / 60)))
+              }}
+            >
+              Ya la he hecho: guardarla
+            </button>
+          </div>
+        </div>
+      )}
+
+      {logging && (
+        <CardioLogForm
+          log={logging}
+          isNew
+          level={1}
+          onClose={() => setLogging(null)}
+          onSaved={(saved) => {
+            setLogging(null)
+            openSheet(`/history/cardio/${saved.id}`)
+          }}
+        />
+      )}
+    </>
   )
 }

@@ -30,6 +30,8 @@ interface Metric {
   plot: (v: number) => number
   axis: (v: number) => string
   counts: boolean
+  /** Cardio's average counts from the first week with cardio, not from the first workout. */
+  cardio?: boolean
 }
 
 const METRICS = {
@@ -77,6 +79,18 @@ const METRICS = {
     axis: (v) => `${decimal(v)} h`,
     counts: false,
   },
+  cardio: {
+    label: 'Cardio',
+    title: 'Cardio por semana',
+    value: (w) => w.cardioMinutes,
+    text: (v) => fmtDuration(v * 60_000),
+    average: (v) => fmtDuration(v * 60_000),
+    long: (v) => fmtDuration(v * 60_000),
+    plot: (v) => v,
+    axis: (v) => `${fmtInt(v)} min`,
+    counts: false,
+    cardio: true,
+  },
 } satisfies Record<string, Metric>
 
 type MetricKey = keyof typeof METRICS
@@ -96,23 +110,33 @@ export function DashboardPage() {
   const [now] = useState(Date.now)
   const [metric, setMetric] = useState<MetricKey>('workouts')
   const data = useLiveQuery(async () => {
-    const [workouts, exercises, first] = await Promise.all([
-      db.workouts.where('startedAt').aboveOrEqual(weekStarts(WEEKS, now)[0]).toArray(),
+    const from = weekStarts(WEEKS, now)[0]
+    const [workouts, exercises, first, cardio, firstCardio] = await Promise.all([
+      db.workouts.where('startedAt').aboveOrEqual(from).toArray(),
       db.exercises.toArray(),
       db.workouts
         .orderBy('startedAt')
         .filter((w) => w.endedAt !== null)
         .first(),
+      db.cardioLogs.where('startedAt').aboveOrEqual(from).toArray(),
+      db.cardioLogs.orderBy('startedAt').first(),
     ])
-    return { weeks: weeklyStats(workouts, exercises, WEEKS, now), since: first ? weekStart(first.startedAt) : null }
+    return {
+      weeks: weeklyStats(workouts, exercises, WEEKS, now, cardio),
+      since: first ? weekStart(first.startedAt) : null,
+      cardioSince: firstCardio ? weekStart(firstCardio.startedAt) : null,
+    }
   }, [now])
 
   if (!data) return <div className="page" />
-  const { weeks, since } = data
+  const { weeks, since, cardioSince } = data
   const current = weeks[weeks.length - 1]
-  // The average leaves out this week, which is not over, and the weeks before the first workout.
-  const past = since === null ? [] : weeks.slice(0, -1).filter((w) => w.week >= since)
-  const average = (m: Metric) => past.reduce((sum, w) => sum + m.value(w), 0) / past.length
+  // The average leaves out this week, which is not over, and the weeks before the first workout
+  // (for cardio, before the first cardio session).
+  const pastSince = (start: number | null) => (start === null ? [] : weeks.slice(0, -1).filter((w) => w.week >= start))
+  const past = pastSince(since)
+  const pastOf = (m: Metric) => (m.cardio ? pastSince(cardioSince) : past)
+  const average = (m: Metric) => pastOf(m).reduce((sum, w) => sum + m.value(w), 0) / pastOf(m).length
   const m: Metric = METRICS[metric]
 
   return (
@@ -121,7 +145,7 @@ export function DashboardPage() {
         <h1>Panel</h1>
       </header>
 
-      {since === null ? (
+      {since === null && cardioSince === null ? (
         <p className="empty">Cuando termines tu primer entreno, aquí verás tus estadísticas de cada semana.</p>
       ) : (
         <>
@@ -140,7 +164,13 @@ export function DashboardPage() {
                 <button key={key} className="card stat stat-button" aria-pressed={metric === key} onClick={() => setMetric(key)}>
                   <span className="stat-label">{k.label}</span>
                   <span className="stat-value">{k.text(k.value(current))}</span>
-                  {past.length > 0 && <span className="stat-note">Media {k.average(average(k))}</span>}
+                  {pastOf(k).length > 0 && (
+                    <span className="stat-note">
+                      Media {k.average(average(k))}
+                      {/* Cardio counts from its first week, which may be fewer weeks than the rest. */}
+                      {pastOf(k).length !== past.length && ` (${count(pastOf(k).length, 'semana', 'semanas')})`}
+                    </span>
+                  )}
                 </button>
               )
             })}

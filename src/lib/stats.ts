@@ -1,4 +1,4 @@
-import type { Exercise, Workout, WorkoutSet } from '../db'
+import type { CardioLog, Exercise, Workout, WorkoutSet } from '../db'
 import { isUnilateral, MUSCLES, type Muscle } from './catalog'
 import { e1rmSet, sessionE1rm } from './workouts'
 
@@ -167,10 +167,22 @@ export interface WeekStats {
   muscles: Record<Muscle, number>
   /** Sets of exercises without primary muscles, which count for no muscle. */
   unassigned: number
+  /** Cardio sessions logged, and their minutes (those logged without minutes count none). */
+  cardioSessions: number
+  cardioMinutes: number
 }
 
-/** Figures of each of the last `weeks` weeks (oldest first, the current one last), from finished workouts. */
-export function weeklyStats(workouts: Workout[], exercises: Exercise[], weeks: number, now: number): WeekStats[] {
+/**
+ * Figures of each of the last `weeks` weeks (oldest first, the current one last), from finished
+ * workouts and the cardio logged.
+ */
+export function weeklyStats(
+  workouts: Workout[],
+  exercises: Exercise[],
+  weeks: number,
+  now: number,
+  cardio: CardioLog[] = [],
+): WeekStats[] {
   const byId = new Map(exercises.map((e) => [e.id, e]))
   const stats = weekStarts(weeks, now).map(
     (week): WeekStats => ({
@@ -181,6 +193,8 @@ export function weeklyStats(workouts: Workout[], exercises: Exercise[], weeks: n
       duration: 0,
       muscles: Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<Muscle, number>,
       unassigned: 0,
+      cardioSessions: 0,
+      cardioMinutes: 0,
     }),
   )
   const byWeek = new Map(stats.map((s) => [s.week, s]))
@@ -199,6 +213,12 @@ export function weeklyStats(workouts: Workout[], exercises: Exercise[], weeks: n
       if (!muscles.length) s.unassigned += n
       for (const m of muscles) s.muscles[m] += n
     }
+  }
+  for (const log of cardio) {
+    const s = byWeek.get(weekStart(log.startedAt))
+    if (!s) continue
+    s.cardioSessions++
+    s.cardioMinutes += log.minutes ?? 0
   }
   return stats
 }

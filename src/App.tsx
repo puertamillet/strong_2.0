@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useLayoutEffect } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation, type Location } from 'react-router-dom'
+import { CardioBar } from './components/CardioBar'
 import { DialogHost } from './components/Dialog'
 import { Icon } from './components/icons'
 import { WorkoutBar } from './components/WorkoutBar'
+import { useCardioAlarm, useCardioRun } from './lib/cardioRun'
 import { useKeepAwakeSetting, useScreenWakeLock } from './lib/keepAwake'
 import { useRestAlarm } from './lib/restTimer'
 import { sheetBackground, type SheetState } from './lib/sheets'
@@ -14,6 +16,9 @@ import { ExercisesPage } from './pages/ExercisesPage'
 import { HistoryPage } from './pages/HistoryPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { StartPage } from './pages/StartPage'
+import { CardioLogRoute } from './sheets/CardioLogSheet'
+import { CardioRunRoute } from './sheets/CardioRunSheet'
+import { CardioSessionRoute } from './sheets/CardioSessionSheet'
 import { FilmingRoute } from './sheets/FilmingSheet'
 import { TemplateRoute } from './sheets/TemplateSheet'
 import { WorkoutRoute } from './sheets/WorkoutSheet'
@@ -47,8 +52,9 @@ function TabBar() {
 }
 
 /**
- * Tabs are pages; workouts, templates, past workouts, exercises and the exercises to film this week
- * open as sheets over the tab they were opened from (or over their default tab after a reload).
+ * Tabs are pages; workouts, templates, past workouts, exercises, the exercises to film this week and
+ * cardio (sessions, the one under way, those done) open as sheets over the tab they were opened from
+ * (or over their default tab after a reload).
  */
 function AppRoutes() {
   const location = useLocation()
@@ -80,9 +86,15 @@ function AppRoutes() {
           <Route path="/history/:id" element={<WorkoutSummaryRoute />} />
           <Route path="/exercises/:id" element={<ExerciseDetailRoute />} />
           <Route path="/filming" element={<FilmingRoute />} />
+          <Route path="/cardio/:id" element={<CardioSessionRoute />} />
+          <Route path="/cardio-run" element={<CardioRunRoute />} />
+          <Route path="/history/cardio/:id" element={<CardioLogRoute />} />
         </Routes>
       )}
-      <WorkoutBar />
+      <div className="bottom-bars">
+        <CardioBar />
+        <WorkoutBar />
+      </div>
       <TabBar />
     </>
   )
@@ -91,8 +103,10 @@ function AppRoutes() {
 export default function App() {
   const keepAwake = useKeepAwakeSetting()
   const training = useLiveQuery(async () => (await getActiveWorkout()) !== undefined, [])
-  useScreenWakeLock(keepAwake && training === true)
+  const cardio = useCardioRun() !== null
+  useScreenWakeLock(keepAwake && (training === true || cardio))
   useRestAlarm()
+  useCardioAlarm()
 
   return (
     <HashRouter>

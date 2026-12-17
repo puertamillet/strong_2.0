@@ -105,3 +105,36 @@ export function signalRestOver(): void {
     // Audio not available.
   }
 }
+
+/**
+ * The ping and the vibration at each change of step of a cardio session (lib/cardioRun); with
+ * `sound` false, only the vibration. Unlike the end of a rest, the web app keeps its audio open
+ * afterwards, ready for the next step: the session's taps opened it (primeAudio), and nothing else
+ * would until the next tap. It is let go when the session ends (releaseAudio).
+ */
+export function signalStep(sound = true): void {
+  haptic([200, 100, 200])
+  if (!sound) return
+  if (isNativeApp) {
+    void StrongNative.ping().catch(() => {})
+    return
+  }
+  try {
+    const ctx = audio
+    if (!ctx) return
+    clearTimeout(release)
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+    playPing(ctx)
+  } catch {
+    // Audio not available.
+  }
+}
+
+/** The cardio session is over: the web app lets go of the audio it kept open (see signalStep). */
+export function releaseAudio(): void {
+  if (isNativeApp || !audio) return
+  clearTimeout(release)
+  const ctx = audio
+  audio = null
+  void ctx.close().catch(() => {})
+}

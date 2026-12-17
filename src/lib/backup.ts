@@ -1,6 +1,6 @@
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-import { db, type Exercise, type Template, type Workout } from '../db'
+import { db, type CardioLog, type CardioSession, type Exercise, type Template, type Workout } from '../db'
 import { strongName } from './exercises'
 import { expandTemplateSides, expandWorkoutSides, mergeTemplateNotes, mergeWorkoutNotes } from './legacy'
 import { migrateToCatalog } from './migrations'
@@ -48,15 +48,20 @@ export interface Backup {
   exercises: Exercise[]
   workouts: Workout[]
   templates: Template[]
+  /** Copies made before there was cardio don't have it. */
+  cardioSessions?: CardioSession[]
+  cardioLogs?: CardioLog[]
 }
 
 export async function createBackup(): Promise<Backup> {
-  const [exercises, workouts, templates] = await Promise.all([
+  const [exercises, workouts, templates, cardioSessions, cardioLogs] = await Promise.all([
     db.exercises.toArray(),
     db.workouts.toArray(),
     db.templates.toArray(),
+    db.cardioSessions.toArray(),
+    db.cardioLogs.toArray(),
   ])
-  return { app: 'strong2', version: 2, exportedAt: Date.now(), exercises, workouts, templates }
+  return { app: 'strong2', version: 2, exportedAt: Date.now(), exercises, workouts, templates, cardioSessions, cardioLogs }
 }
 
 function isBackup(x: unknown): x is Backup {
@@ -88,19 +93,23 @@ export async function restoreBackup(text: string): Promise<{ workouts: number }>
     templates: data.templates.map((t) => mergeTemplateNotes(expandTemplateSides(t))),
   }
   const backup = (data.version ?? 1) < 2 ? migrateToCatalog(current) : current
-  await db.transaction('rw', db.exercises, db.workouts, db.templates, async () => {
-    await Promise.all([db.exercises.clear(), db.workouts.clear(), db.templates.clear()])
+  await db.transaction('rw', [db.exercises, db.workouts, db.templates, db.cardioSessions, db.cardioLogs], async () => {
+    await clearAll()
     await db.exercises.bulkAdd(backup.exercises)
     await db.workouts.bulkAdd(backup.workouts)
     await db.templates.bulkAdd(backup.templates)
+    await db.cardioSessions.bulkAdd(data.cardioSessions ?? [])
+    await db.cardioLogs.bulkAdd(data.cardioLogs ?? [])
   })
   return { workouts: backup.workouts.length }
 }
 
+function clearAll(): Promise<unknown> {
+  return Promise.all([db.exercises, db.workouts, db.templates, db.cardioSessions, db.cardioLogs].map((t) => t.clear()))
+}
+
 export async function deleteAllData(): Promise<void> {
-  await db.transaction('rw', db.exercises, db.workouts, db.templates, async () => {
-    await Promise.all([db.exercises.clear(), db.workouts.clear(), db.templates.clear()])
-  })
+  await db.transaction('rw', [db.exercises, db.workouts, db.templates, db.cardioSessions, db.cardioLogs], clearAll)
 }
 
 const LAST_BACKUP_KEY = 'strong2.lastBackup'

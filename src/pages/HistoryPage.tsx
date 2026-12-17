@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Icon } from '../components/icons'
-import { db } from '../db'
+import { db, type CardioLog, type Workout } from '../db'
+import { FEELINGS, heartRateText, logFigures } from '../lib/cardio'
 import { exerciseLabel } from '../lib/exercises'
 import { useOpenSheet } from '../lib/sheets'
 import { fmtDate, fmtDuration, fmtInt, fmtSet } from '../lib/format'
@@ -11,6 +12,9 @@ import { e1rmSet } from '../lib/workouts'
 const PAGE = 30
 
 const count = (n: number) => `${fmtInt(n)} ${n === 1 ? 'entreno' : 'entrenos'}`
+
+/** The history is workouts and cardio sessions, newest first. */
+type Entry = { kind: 'workout'; item: Workout } | { kind: 'cardio'; item: CardioLog }
 
 export function HistoryPage() {
   const openSheet = useOpenSheet()
@@ -25,6 +29,7 @@ export function HistoryPage() {
         .toArray(),
     [limit],
   )
+  const cardio = useLiveQuery(() => db.cardioLogs.orderBy('startedAt').reverse().limit(limit).toArray(), [limit])
   const names = useLiveQuery(
     async () => new Map((await db.exercises.toArray()).map((e) => [e.id, exerciseLabel(e)] as const)),
     [],
@@ -32,18 +37,35 @@ export function HistoryPage() {
   // Records per workout, from the whole history.
   const summary = useLiveQuery(async () => {
     const all = (await db.workouts.toArray()).filter((w) => w.endedAt !== null)
-    return { total: all.length, prs: workoutPRCounts(all) }
+    return { total: all.length, cardio: await db.cardioLogs.count(), prs: workoutPRCounts(all) }
   }, [])
+  // The first `limit` of both, by date: each list has at least as many as are shown of it.
+  const entries: Entry[] | undefined =
+    workouts &&
+    cardio &&
+    [
+      ...workouts.map((item): Entry => ({ kind: 'workout', item })),
+      ...cardio.map((item): Entry => ({ kind: 'cardio', item })),
+    ]
+      .sort((a, b) => b.item.startedAt - a.item.startedAt)
+      .slice(0, limit)
 
   return (
     <div className="page">
       <header className="page-header">
         <h1>Historial</h1>
-        {summary && summary.total > 0 && <span className="muted small-text">{count(summary.total)}</span>}
+        {summary && summary.total + summary.cardio > 0 && (
+          <span className="muted small-text">
+            {count(summary.total)}
+            {summary.cardio > 0 && ` · ${fmtInt(summary.cardio)} de cardio`}
+          </span>
+        )}
       </header>
 
-      {workouts?.length === 0 && <p className="empty">Todavía no hay entrenos terminados.</p>}
-      {workouts?.map((w) => {
+      {entries?.length === 0 && <p className="empty">Todavía no hay entrenos terminados.</p>}
+      {entries?.map((entry) => {
+        if (entry.kind === 'cardio') return <CardioEntry key={entry.item.id} log={entry.item} />
+        const w = entry.item
         const prs = summary?.prs.get(w.id) ?? 0
         return (
           <button key={w.id} className="card history-card" onClick={() => openSheet(`/history/${w.id}`)}>
@@ -75,11 +97,44 @@ export function HistoryPage() {
           </button>
         )
       })}
-      {workouts && summary && workouts.length >= limit && limit < summary.total && (
+      {entries && summary && entries.length >= limit && limit < summary.total + summary.cardio && (
         <button className="btn full" onClick={() => setLimit((l) => l + PAGE)}>
           Ver más
         </button>
       )}
     </div>
+  )
+}
+
+/** A cardio session in the history: what, when, how long and far, how it felt and the heart rate. */
+function CardioEntry({ log }: { log: CardioLog }) {
+  const openSheet = useOpenSheet()
+  const heart = heartRateText(log)
+  return (
+    <button className="card history-card" onClick={() => openSheet(`/history/cardio/${log.id}`)}>
+      <span className="cardio-card-title">
+        <strong>{log.name}</strong>
+        <span className="tags">
+          <span className="tag">{log.machine ?? 'Cardio'}</span>
+        </span>
+      </span>
+      <span className="muted small-text">{[fmtDate(log.startedAt), ...logFigures(log)].join(' · ')}</span>
+      {(log.feeling || heart) && (
+        <ul className="history-exercises">
+          {log.feeling && (
+            <li>
+              <span>Sensación</span>
+              <span className="muted">{FEELINGS[log.feeling]}</span>
+            </li>
+          )}
+          {heart && (
+            <li>
+              <span>Pulsaciones</span>
+              <span className="muted">{heart}</span>
+            </li>
+          )}
+        </ul>
+      )}
+    </button>
   )
 }
