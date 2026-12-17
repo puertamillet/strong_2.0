@@ -36,6 +36,17 @@
   --heat-2: #256abf;
   --heat-3: #184f95;
   --heat-4: #0d366b;
+  /* Cardio intensities (suave, medio, fuerte, muy fuerte, máximo): bars and dots, and text on a card. */
+  --int-1: #2fb24c;
+  --int-2: #0a7cff;
+  --int-3: #e6a700;
+  --int-4: #f26b1d;
+  --int-5: #e5383b;
+  --int-1-text: #1d7a33;
+  --int-2-text: #0062cc;
+  --int-3-text: #8a5800;
+  --int-4-text: #b34700;
+  --int-5-text: #c62828;
   --radius: 14px;
   --tab-h: 58px;
   color-scheme: light dark;
@@ -76,6 +87,16 @@
     --heat-2: #9ec5f4;
     --heat-3: #6da7ec;
     --heat-4: #3987e5;
+    --int-1: #34c759;
+    --int-2: #3d9bff;
+    --int-3: #f5c02e;
+    --int-4: #ff8c42;
+    --int-5: #ff5a5f;
+    --int-1-text: #34c759;
+    --int-2-text: #3d9bff;
+    --int-3-text: #f5c02e;
+    --int-4-text: #ff8c42;
+    --int-5-text: #ff5a5f;
   }
 }
 
@@ -1126,8 +1147,8 @@ button.prev-range {
   overflow: hidden;
 }
 
-/* Minimised workout, above the tab bar */
-.workout-bar {
+/* Minimised workout and cardio session, above the tab bar (the cardio one on top). */
+.bottom-bars {
   position: fixed;
   left: 10px;
   right: 10px;
@@ -1135,6 +1156,15 @@ button.prev-range {
   z-index: 12;
   max-width: 620px;
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.workout-bar {
+  pointer-events: auto;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2246,4 +2276,502 @@ details.table-view summary {
 
 .film-note .icon {
   flex: none;
+}
+
+/* Cardio: intensities. `.int-N` gives its children the colour of intensity N (--int, --int-text). */
+.int-1 {
+  --int: var(--int-1);
+  --int-text: var(--int-1-text);
+}
+
+.int-2 {
+  --int: var(--int-2);
+  --int-text: var(--int-2-text);
+}
+
+.int-3 {
+  --int: var(--int-3);
+  --int-text: var(--int-3-text);
+}
+
+.int-4 {
+  --int: var(--int-4);
+  --int-text: var(--int-4-text);
+}
+
+.int-5 {
+  --int: var(--int-5);
+  --int-text: var(--int-5-text);
+}
+
+.int-fill-1 {
+  fill: var(--int-1);
+  background: var(--int-1);
+}
+
+.int-fill-2 {
+  fill: var(--int-2);
+  background: var(--int-2);
+}
+
+.int-fill-3 {
+  fill: var(--int-3);
+  background: var(--int-3);
+}
+
+.int-fill-4 {
+  fill: var(--int-4);
+  background: var(--int-4);
+}
+
+.int-fill-5 {
+  fill: var(--int-5);
+  background: var(--int-5);
+}
+
+.int-text-1 {
+  color: var(--int-1-text);
+}
+
+.int-text-2 {
+  color: var(--int-2-text);
+}
+
+.int-text-3 {
+  color: var(--int-3-text);
+}
+
+.int-text-4 {
+  color: var(--int-4-text);
+}
+
+.int-text-5 {
+  color: var(--int-5-text);
+}
+
+.intensity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--int) 15%, transparent);
+  color: var(--int-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.intensity-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--int);
+}
+
+.intensity-talk {
+  font-weight: 500;
+}
+
+/* Cardio in Entrenar and in the history. */
+.section-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.section-actions label {
+  cursor: pointer;
+}
+
+.cardio-card {
+  gap: 6px;
+}
+
+.cardio-card-title,
+.cardio-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.cardio-heading {
+  gap: 4px 10px;
+}
+
+/* The session at a glance: a bar per step, as wide as it lasts and as tall as it is hard. */
+.cardio-profile {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.cardio-profile rect.done {
+  opacity: 0.28;
+}
+
+.cardio-marker {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.cardio-preview {
+  gap: 12px;
+}
+
+/* The steps, block by block; a block repeated is framed, with how many times. */
+.cardio-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.cardio-block > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cardio-block.repeated {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+
+.cardio-block.done {
+  opacity: 0.45;
+}
+
+.cardio-block-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.cardio-block-head .muted {
+  font-weight: 500;
+}
+
+.cardio-step {
+  display: grid;
+  grid-template-columns: 4px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 0;
+  text-align: left;
+}
+
+.cardio-step-bar {
+  align-self: stretch;
+  min-height: 22px;
+  border-radius: 2px;
+}
+
+.cardio-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cardio-step-name {
+  font-weight: 600;
+}
+
+.cardio-step-name span {
+  font-weight: 500;
+}
+
+.cardio-step-time {
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cardio-step.now {
+  margin: 0 -6px;
+  padding: 6px;
+  width: calc(100% + 12px);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* The session under way: the step now, big, with its countdown and the controls. */
+.cardio-now {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 14px 14px;
+  text-align: center;
+}
+
+.cardio-now-label {
+  color: var(--int-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cardio-now-cue {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.cardio-countdown {
+  margin-top: 6px;
+  font-size: 4.6rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cardio-countdown.paused {
+  color: var(--muted);
+}
+
+.cardio-step-progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.cardio-step-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.25s linear;
+}
+
+.cardio-controls {
+  display: grid;
+  grid-template-columns: 64px 1fr 64px;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.cardio-controls .btn {
+  min-height: 52px;
+  padding: 0;
+}
+
+.cardio-now.over h2 {
+  font-size: 1.3rem;
+}
+
+.cardio-now.over p {
+  margin: 0 0 6px;
+}
+
+.cardio-done-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--done-strong);
+  color: #fff;
+}
+
+.cardio-done-mark .icon {
+  stroke-width: 2.6;
+}
+
+.cardio-next {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.cardio-next-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.cardio-next-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cardio-next .intensity-chip {
+  margin-left: 4px;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+  vertical-align: 1px;
+}
+
+.cardio-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cardio-plan-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardio-plan-foot .icon-btn[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.workout-bar-rest.int-1,
+.workout-bar-rest.int-2,
+.workout-bar-rest.int-3,
+.workout-bar-rest.int-4,
+.workout-bar-rest.int-5 {
+  background: color-mix(in srgb, var(--int) 16%, transparent);
+  color: var(--int-text);
+}
+
+/* Editing a session: its blocks, each one repeated as many times as its − and + say. The note is
+   as tall as its text (in the sheet's column a text box would shrink to a sliver). */
+.cardio-edit-note {
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.cardio-edit-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cardio-edit-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.cardio-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.times-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.times-stepper .icon-btn {
+  color: var(--accent);
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.times-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 8.5em;
+  font-weight: 600;
+}
+
+.cardio-edit-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cardio-edit-steps li + li {
+  border-top: 1px solid var(--border);
+}
+
+.cardio-edit-steps .cardio-step {
+  padding: 8px 4px;
+}
+
+/* «¿Qué tal ha ido?» and a step's intensity: five choices side by side. */
+.feeling-picker,
+.intensity-picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.feeling-picker button,
+.intensity-picker button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 62px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.72rem;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.feeling-picker strong {
+  font-size: 1.35rem;
+}
+
+.feeling-picker button[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.intensity-picker button[aria-checked='true'] {
+  background: color-mix(in srgb, var(--int) 16%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--int);
+  color: var(--int-text);
+  font-weight: 600;
+}
+
+/* «Muy fuerte» goes on two lines rather than touch the edges on a narrow iPhone. */
+.intensity-name {
+  max-width: 100%;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+
+.form-grid input {
+  min-width: 0;
+}
+
+/* Five tiles in the Panel: the last one, cardio, takes the whole row. */
+.stat-grid > .stat:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }

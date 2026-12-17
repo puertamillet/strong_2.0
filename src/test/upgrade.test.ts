@@ -81,7 +81,7 @@ describe('before the catalog', () => {
     old.close()
 
     await db.open()
-    expect(db.verno).toBe(4)
+    expect(db.verno).toBe(5)
     await expectMigrated()
   })
 

@@ -11,7 +11,8 @@ export interface SheetState {
 
 export function sheetBackground(pathname: string): string | null {
   if (pathname.startsWith('/workout/') || pathname.startsWith('/templates/') || pathname === '/filming') return '/'
-  if (/^\/history\/[^/]+$/.test(pathname)) return '/history'
+  if (pathname.startsWith('/cardio/') || pathname === '/cardio-run') return '/'
+  if (/^\/history\/(cardio\/)?[^/]+$/.test(pathname)) return '/history'
   if (/^\/exercises\/[^/]+$/.test(pathname)) return '/exercises'
   return null
 }

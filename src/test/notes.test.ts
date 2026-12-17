@@ -80,7 +80,7 @@ describe('one note per exercise', () => {
     old.close()
 
     await db.open()
-    expect(db.verno).toBe(4)
+    expect(db.verno).toBe(5)
     await expectOneNote()
   })
 

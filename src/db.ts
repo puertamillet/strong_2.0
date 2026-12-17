@@ -100,10 +100,65 @@ export interface Template {
   order?: number
 }
 
+/** How hard a cardio step is, by the talk test: 1 suave, 2 medio, 3 fuerte, 4 muy fuerte, 5 máximo (see lib/cardio). */
+export type Intensity = 1 | 2 | 3 | 4 | 5
+
+/** One step of a cardio session: what to do, how hard and for how long. */
+export interface CardioStep {
+  /** What the step is, e.g. "Calentamiento", "Trabajo", "Recupera", "Vuelta a la calma". */
+  name: string
+  seconds: number
+  intensity: Intensity
+  /** How to do it, e.g. "Ritmo alto y constante". */
+  cue?: string
+}
+
+/** Steps done `times` times in a row, e.g. 8 × (40 s de trabajo + 20 s de recuperación). A single step is 1 time. */
+export interface CardioBlock {
+  times: number
+  steps: CardioStep[]
+}
+
+/** A cardio session: like a template, the plan to follow step by step (see lib/cardio). */
+export interface CardioSession {
+  id: string
+  name: string
+  /** The machine, e.g. "Air bike", shown in a box next to the name like an exercise's equipment. */
+  machine?: string
+  /** In yellow, like an exercise's note: tips for the whole session. */
+  note?: string
+  blocks: CardioBlock[]
+  updatedAt: number
+}
+
+/** How a cardio session felt: 1 muy dura … 5 muy cómoda (see lib/cardio). */
+export type Feeling = 1 | 2 | 3 | 4 | 5
+
+/** A cardio session done: when, how long and how it went. Each field but the date is optional. */
+export interface CardioLog {
+  id: string
+  /** The session followed, if any (it may have been deleted since). */
+  sessionId?: string
+  name: string
+  machine?: string
+  startedAt: number
+  /** Minutes actually done. */
+  minutes: number | null
+  feeling: Feeling | null
+  /** In km. */
+  distance: number | null
+  /** Heart rate, beats per minute. */
+  avgHeartRate: number | null
+  maxHeartRate: number | null
+  notes?: string
+}
+
 export const db = new Dexie('strong2') as Dexie & {
   exercises: EntityTable<Exercise, 'id'>
   workouts: EntityTable<Workout, 'id'>
   templates: EntityTable<Template, 'id'>
+  cardioSessions: EntityTable<CardioSession, 'id'>
+  cardioLogs: EntityTable<CardioLog, 'id'>
 }
 
 const STORES = {
@@ -161,6 +216,9 @@ db.version(4)
     await tx.table('templates').bulkPut(templates)
     await tx.table('workouts').bulkPut(workouts)
   })
+
+// Version 5: cardio sessions (the plans) and the cardio done, apart from the strength workouts.
+db.version(5).stores({ cardioSessions: 'id, name', cardioLogs: 'id, startedAt, sessionId' })
 
 export const DEFAULT_REST_SECONDS = 120
 
