@@ -1,48 +1,43 @@
 import type { CardioBlock, Intensity } from '../db'
-import { hardest, INTENSITIES, timesText, totalSeconds, unroll, type PlannedStep } from '../lib/cardio'
+import { hardest, INTENSITIES, stepAt, timesText, totalSeconds, unroll, type PlannedStep } from '../lib/cardio'
 import { fmtClock, fmtDuration } from '../lib/format'
 import { Icon } from './icons'
 
-/** Width of the profile in its own units; it stretches to the width of the card. */
-const W = 1000
-/** Space between two steps, in the same units. */
-const GAP = 4
+/** Space between two steps of the strip, in px (also in the CSS: .cardio-strip-steps). */
+const GAP = 2
 
 /**
- * A cardio session at a glance: a bar per step, as wide as it is long and as tall as it is hard,
- * in the colour of its intensity. With `at` (seconds into the session), what is done is paler and
- * a line marks where it is.
+ * A cardio session at a glance: a strip with a piece per step, as wide as the step is long, in the
+ * colour of its intensity; all the same height. With `at` (seconds into the session), what is done
+ * is paler and a line marks where it is.
  */
-export function CardioProfile({ blocks, at, height = 56 }: { blocks: CardioBlock[]; at?: number; height?: number }) {
+export function CardioStrip({ blocks, at, height = 12 }: { blocks: CardioBlock[]; at?: number; height?: number }) {
   const steps = unroll(blocks)
   const total = totalSeconds(blocks)
   if (!total) return null
-  const x = (t: number) => (t / total) * W
   const top = hardest(blocks)
+  // The steps share what the gaps leave, in proportion to their time: where `at` falls is that share
+  // of the time gone, plus the gaps before its step.
+  const marker =
+    at !== undefined && at < total ? `calc((100% - ${(steps.length - 1) * GAP}px) * ${at / total} + ${stepAt(steps, at) * GAP}px)` : null
   return (
-    <svg
-      className="cardio-profile"
-      viewBox={`0 0 ${W} ${height}`}
-      preserveAspectRatio="none"
-      height={height}
+    <div
+      className="cardio-strip"
+      style={{ height }}
       role="img"
-      aria-label={`Perfil de la sesión: ${fmtDuration(total * 1000)}${top ? `, hasta ${INTENSITIES[top].name.toLowerCase()}` : ''}`}
+      aria-label={`La sesión: ${fmtDuration(total * 1000)}${top ? `, hasta ${INTENSITIES[top].name.toLowerCase()}` : ''}`}
     >
-      {steps.map((s, i) => {
-        const h = (s.intensity / 5) * height
-        return (
-          <rect
+      <div className="cardio-strip-steps">
+        {steps.map((s, i) => (
+          <span
             key={i}
             className={`int-fill-${s.intensity} ${at !== undefined && s.end <= at ? 'done' : ''}`}
-            x={x(s.start)}
-            y={height - h}
-            width={Math.max(1, x(s.end) - x(s.start) - GAP)}
-            height={h}
+            style={{ flexGrow: s.seconds }}
           />
-        )
-      })}
-      {at !== undefined && at < total && <line className="cardio-marker" x1={x(at)} x2={x(at)} y1={0} y2={height} vectorEffect="non-scaling-stroke" />}
-    </svg>
+        ))}
+      </div>
+      {marker && <span className="cardio-strip-marker" style={{ left: marker }} />}
+    </div>
   )
 }
 
