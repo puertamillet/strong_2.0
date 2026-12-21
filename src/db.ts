@@ -151,6 +151,11 @@ export interface CardioLog {
   avgHeartRate: number | null
   maxHeartRate: number | null
   notes?: string
+  /**
+   * When it was first saved. Logs saved before there was a maximum heart rate don't have it: a
+   * session logged after the maximum was set by hand can raise it (lib/heartRate).
+   */
+  loggedAt?: number
 }
 
 export const db = new Dexie('strong2') as Dexie & {

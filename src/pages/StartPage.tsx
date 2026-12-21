@@ -22,6 +22,7 @@ import { cardioRun, useCardioRun } from '../lib/cardioRun'
 import { exerciseLabel } from '../lib/exercises'
 import { useFilming } from '../lib/filming'
 import { fmtDuration, fmtShortDate } from '../lib/format'
+import { useMaxHeartRate } from '../lib/heartRate'
 import { restTimer } from '../lib/restTimer'
 import { SHOW_SET_ONCE } from '../lib/setOnce'
 import { useOpenSheet } from '../lib/sheets'
@@ -209,6 +210,7 @@ function CardioSection() {
   const sessions = useLiveQuery(async () => sortCardioSessions(await db.cardioSessions.toArray()), [])
   const last = useLiveQuery(async () => lastLogs(await db.cardioLogs.toArray()), [])
   const run = useCardioRun()
+  const max = useMaxHeartRate()
   const [preview, setPreview] = useState<CardioSession | null>(null)
   const [logging, setLogging] = useState<CardioLog | null>(null)
 
@@ -337,7 +339,7 @@ function CardioSection() {
             </p>
             <CardioStrip blocks={preview.blocks} height={14} />
             {preview.note && <p className="sticky-note pre-line">{preview.note}</p>}
-            <CardioSteps blocks={preview.blocks} />
+            <CardioSteps blocks={preview.blocks} max={max?.bpm} />
             <button className="btn primary full" onClick={() => void start(preview)}>
               Empezar
             </button>
@@ -345,7 +347,7 @@ function CardioSection() {
               className="btn full"
               onClick={() => {
                 setPreview(null)
-                setLogging(newLog(preview, Date.now(), Math.round(totalSeconds(preview.blocks) / 60)))
+                setLogging(newLog(preview, Date.now(), Math.round(totalSeconds(preview.blocks) / 60), max?.bpm ?? null))
               }}
             >
               Ya la he hecho: guardarla

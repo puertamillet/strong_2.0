@@ -53,6 +53,7 @@ function DialogView({ req }: { req: DialogRequest }) {
             ref={input}
             value={text}
             placeholder={req.input.placeholder}
+            inputMode={req.input.numeric ? 'numeric' : undefined}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') pick(true)

@@ -160,8 +160,16 @@ export function lastLogs(logs: CardioLog[]): Map<string, CardioLog> {
   return last
 }
 
-/** A new log of a session, for the form: nothing filled in yet. */
-export function newLog(session: Pick<CardioSession, 'id' | 'name' | 'machine'> | null, startedAt: number, minutes: number | null): CardioLog {
+/**
+ * A new log of a session, for the form: only the minutes and, if there is one, the maximum heart
+ * rate (lib/heartRate) are filled in, to change if the session went higher.
+ */
+export function newLog(
+  session: Pick<CardioSession, 'id' | 'name' | 'machine'> | null,
+  startedAt: number,
+  minutes: number | null,
+  maxHeartRate: number | null = null,
+): CardioLog {
   const log: CardioLog = {
     id: newId(),
     name: session?.name ?? 'Cardio',
@@ -170,7 +178,7 @@ export function newLog(session: Pick<CardioSession, 'id' | 'name' | 'machine'> |
     feeling: null,
     distance: null,
     avgHeartRate: null,
-    maxHeartRate: null,
+    maxHeartRate,
   }
   if (session) log.sessionId = session.id
   if (session?.machine) log.machine = session.machine

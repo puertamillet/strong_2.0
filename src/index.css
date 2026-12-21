@@ -2375,6 +2375,99 @@ details.table-view summary {
   font-weight: 500;
 }
 
+/* Heart rate: the pulse of each intensity, from the maximum (lib/heartRate). The heart takes the
+   colour of the intensity. */
+.heart-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.heart-range .icon,
+.heart-target .icon,
+.heart-target-set .icon {
+  flex: none;
+  color: var(--int);
+}
+
+.intensity-chip .heart-range {
+  margin-left: 4px;
+  color: var(--int-text);
+}
+
+.heart-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.heart-target-unit {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.heart-target-set {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.95rem;
+}
+
+.zone-table {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.zone-table li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 4.6em;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.zone-table li + li {
+  border-top: 1px solid var(--border);
+}
+
+.zone-number,
+.zone-share {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.zone-range {
+  font-weight: 700;
+  text-align: right;
+}
+
+.max-hint.change {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.max-hint.warn {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 /* Cardio in Entrenar and in the history. */
 .section-actions {
   display: flex;
@@ -2521,6 +2614,20 @@ details.table-view summary {
   font-variant-numeric: tabular-nums;
 }
 
+/* The step's time and, under it, its pulse. */
+.cardio-step-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.cardio-step-side .heart-range {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .cardio-step.now {
   margin: 0 -6px;
   padding: 6px;
@@ -2645,6 +2752,16 @@ details.table-view summary {
   padding: 1px 8px;
   font-size: 0.72rem;
   vertical-align: 1px;
+}
+
+/* The notes at the end of the guided mode. */
+.cardio-help p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.cardio-help p + p {
+  margin-top: 8px;
 }
 
 .cardio-plan {

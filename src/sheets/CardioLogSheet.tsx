@@ -8,6 +8,7 @@ import { db, type CardioLog } from '../db'
 import { FEELING_LEVELS, FEELINGS, heartRateText, logFigures } from '../lib/cardio'
 import { confirmDialog } from '../lib/dialog'
 import { fmtDate, fmtDuration, fmtNumber } from '../lib/format'
+import { currentMax, MAX_HR_LIMITS, maxChange, useHeartRateLogs, useMaxHeartRate, useMaxHeartRateSetting } from '../lib/heartRate'
 import { useCloseSheet } from '../lib/sheets'
 
 /** "2026-12-17T14:42", local time, for a datetime-local field. */
@@ -58,6 +59,8 @@ interface FormProps {
 export function CardioLogForm({ log, isNew, level = 2, onClose, onSaved, onDeleted }: FormProps) {
   const [draft, setDraft] = useState(log)
   const [original] = useState(() => JSON.stringify(log))
+  /** A new log is logged once saved; what it does to the maximum heart rate, as if it were now. */
+  const [openedAt] = useState(Date.now)
   // Last time's figures of the same session, as a reminder.
   const last = useLiveQuery(async () => {
     if (!log.sessionId) return null
@@ -82,6 +85,7 @@ export function CardioLogForm({ log, isNew, level = 2, onClose, onSaved, onDelet
 
   async function save() {
     const clean = cleanLog(draft)
+    if (isNew) clean.loggedAt = Date.now()
     await db.cardioLogs.put(clean)
     onSaved(clean)
   }
@@ -100,6 +104,20 @@ export function CardioLogForm({ log, isNew, level = 2, onClose, onSaved, onDelet
 
   const lastText = last && [...logFigures(last), heartRateText(last)].filter(Boolean).join(' · ')
   const title = isNew ? '¿Qué tal ha ido?' : 'Editar sesión'
+
+  // The maximum heart rate: what saving the session would do to it (a new one counts from now).
+  const maxSetting = useMaxHeartRateSetting()
+  const logs = useHeartRateLogs()
+  const max = logs ? currentMax(maxSetting, logs) : null
+  const typedMax = beats(draft.maxHeartRate)
+  const change = logs ? maxChange(maxSetting, logs, { ...draft, maxHeartRate: typedMax, loggedAt: isNew ? openedAt : draft.loggedAt }) : null
+  const maxHint = change
+    ? { text: `Al guardar, tu máximo pasa de ${change[0]} a ${change[1]} y se recalculan todas tus zonas de pulsaciones.`, kind: 'change' }
+    : typedMax !== null && typedMax > MAX_HR_LIMITS.max
+      ? { text: `Más de ${MAX_HR_LIMITS.max} pulsaciones no parece real: no cambiará tu máximo.`, kind: 'warn' }
+      : isNew && max && typedMax === max.bpm
+        ? { text: 'Viene puesto tu máximo. Si hoy has llegado más alto, cámbialo y se recalcularán tus zonas de pulsaciones.', kind: '' }
+        : null
 
   return (
     <Sheet
@@ -161,6 +179,7 @@ export function CardioLogForm({ log, isNew, level = 2, onClose, onSaved, onDelet
             <NumInput value={draft.maxHeartRate} decimal={false} placeholder="—" onChange={(v) => set({ maxHeartRate: v })} />
           </label>
         </div>
+        {maxHint && <p className={`field-hint ${maxHint.kind && `max-hint ${maxHint.kind}`}`}>{maxHint.text}</p>}
         {lastText && <p className="field-hint">La última vez: {lastText}.</p>}
         <label>
           Nota
@@ -202,6 +221,7 @@ export function CardioLogRoute() {
     [log?.sessionId],
   )
   const [editing, setEditing] = useState(false)
+  const max = useMaxHeartRate()
 
   return (
     <Sheet
@@ -248,6 +268,7 @@ export function CardioLogRoute() {
               <span className="stat-value">{log.avgHeartRate ?? log.maxHeartRate ?? '—'}</span>
               {log.avgHeartRate !== null && <span className="stat-note">De media{log.maxHeartRate !== null && ` · máx. ${log.maxHeartRate}`}</span>}
               {log.avgHeartRate === null && log.maxHeartRate !== null && <span className="stat-note">Máximas</span>}
+              {max?.from?.id === log.id && <span className="stat-note max-hint change">Es tu máximo</span>}
             </div>
           </div>
           {log.notes && <p className="card pre-line">{log.notes}</p>}
@@ -258,7 +279,7 @@ export function CardioLogRoute() {
                 <span className="muted small-text">Como está ahora</span>
               </div>
               <CardioStrip blocks={session.blocks} />
-              <CardioSteps blocks={session.blocks} />
+              <CardioSteps blocks={session.blocks} max={max?.bpm} />
             </section>
           )}
           {editing && <CardioLogForm log={log} isNew={false} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} onDeleted={close} />}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { CardioSteps, CardioStrip, IntensityChip } from '../components/CardioPlan'
+import { CardioSteps, CardioStrip, HeartRateTarget, IntensityChip } from '../components/CardioPlan'
 import { Icon } from '../components/icons'
 import { CloseButton, MinimizeButton, Sheet } from '../components/Sheet'
 import type { CardioLog } from '../db'
@@ -8,6 +8,7 @@ import { INTENSITIES, newLog, stepAt, totalSeconds, unroll } from '../lib/cardio
 import { activeTime, cardioRun, planTime, setCardioSound, useCardioRun, useCardioSound, type CardioRun } from '../lib/cardioRun'
 import { confirmDialog } from '../lib/dialog'
 import { fmtClock, fmtDuration } from '../lib/format'
+import { maxHeartRateNow, useMaxHeartRate } from '../lib/heartRate'
 import { useCloseSheet } from '../lib/sheets'
 import { useNow } from '../lib/useNow'
 import { CardioLogForm } from './CardioLogSheet'
@@ -41,6 +42,7 @@ function CardioRunView({ run }: { run: CardioRun }) {
   const location = useLocation()
   const now = useNow(250)
   const sound = useCardioSound()
+  const max = useMaxHeartRate()
   const [logging, setLogging] = useState<CardioLog | null>(null)
   const steps = useMemo(() => unroll(run.blocks), [run.blocks])
   const total = totalSeconds(run.blocks)
@@ -52,9 +54,12 @@ function CardioRunView({ run }: { run: CardioRun }) {
   const left = step ? Math.max(0, step.end - at) : 0
   const running = run.since !== null
 
-  function askHowItWent() {
+  /** «¿Qué tal ha ido?», with the minutes done and, by default, the maximum heart rate. */
+  async function askHowItWent() {
     cardioRun.pause()
-    setLogging(newLog({ id: run.sessionId, name: run.name, machine: run.machine }, run.startedAt, minutesDone(run)))
+    const minutes = minutesDone(run)
+    const maxNow = await maxHeartRateNow()
+    setLogging(newLog({ id: run.sessionId, name: run.name, machine: run.machine }, run.startedAt, minutes, maxNow?.bpm ?? null))
   }
 
   // When the last step is over, how it went (once: closing it leaves the session there to save later).
@@ -62,7 +67,7 @@ function CardioRunView({ run }: { run: CardioRun }) {
   useEffect(() => {
     if (!over || asked) return
     setAsked(true)
-    askHowItWent()
+    void askHowItWent()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over, asked])
 
@@ -76,7 +81,7 @@ function CardioRunView({ run }: { run: CardioRun }) {
       })
       if (!ok) return
     }
-    askHowItWent()
+    await askHowItWent()
   }
 
   async function discard() {
@@ -120,7 +125,7 @@ function CardioRunView({ run }: { run: CardioRun }) {
           </span>
           <h2>Sesión terminada</h2>
           <p className="muted">{fmtDuration(activeTime(run, now))} de cardio. Guarda cómo ha ido.</p>
-          <button className="btn finish full" onClick={askHowItWent}>
+          <button className="btn finish full" onClick={() => void askHowItWent()}>
             Guardar cómo ha ido
           </button>
         </section>
@@ -134,6 +139,7 @@ function CardioRunView({ run }: { run: CardioRun }) {
             {step.cue || INTENSITIES[step.intensity].name}
           </p>
           <IntensityChip level={step.intensity} />
+          <HeartRateTarget max={max} level={step.intensity} />
           <div
             className={`cardio-countdown ${running ? '' : 'paused'}`}
             role="timer"
@@ -171,7 +177,7 @@ function CardioRunView({ run }: { run: CardioRun }) {
           {next ? (
             <span className="cardio-next-text">
               <span>
-                <strong>{next.name}</strong> · {fmtClock(next.seconds)} <IntensityChip level={next.intensity} talk={false} />
+                <strong>{next.name}</strong> · {fmtClock(next.seconds)} <IntensityChip level={next.intensity} talk={false} max={max?.bpm} />
               </span>
               {next.cue && <span className="muted small-text">{next.cue}</span>}
             </span>
@@ -201,14 +207,22 @@ function CardioRunView({ run }: { run: CardioRun }) {
       {run.note && <p className="sticky-note pre-line">{run.note}</p>}
 
       <section className="card">
-        <CardioSteps blocks={run.blocks} current={over ? null : step} />
+        <CardioSteps blocks={run.blocks} current={over ? null : step} max={max?.bpm} />
       </section>
 
-      <p className="muted small-text">
-        {sound ? 'En cada cambio de paso suena el ping y vibra' : 'En cada cambio de paso vibra (el sonido está quitado)'}, con
-        la app en pantalla, que no se apaga sola. Si bloqueas el iPhone o vas a otra app, la cuenta sigue, pero no avisa hasta
-        que vuelvas.
-      </p>
+      <div className="cardio-help muted small-text">
+        <p>
+          {sound ? 'En cada cambio de paso suena el ping y vibra' : 'En cada cambio de paso vibra (el sonido está quitado)'}, con
+          la app en pantalla, que no se apaga sola. Si bloqueas el iPhone o vas a otra app, la cuenta sigue, pero no avisa
+          hasta que vuelvas.
+        </p>
+        {max && (
+          <p>
+            Las pulsaciones de cada paso salen de tu máximo, {max.bpm} (Ajustes → Cardio). El pulso tarda en subir y en bajar:
+            en pasos cortos, como unos segundos a tope o de recuperación, es normal no llegar a ellas o no bajar hasta ellas.
+          </p>
+        )}
+      </div>
 
       <div className="stack">
         <button className="btn danger" onClick={() => void discard()}>

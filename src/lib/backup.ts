@@ -2,6 +2,7 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { db, type CardioLog, type CardioSession, type Exercise, type Template, type Workout } from '../db'
 import { strongName } from './exercises'
+import { getMaxHeartRateSetting, setMaxHeartRate, validSetting, type MaxHeartRateSetting } from './heartRate'
 import { expandTemplateSides, expandWorkoutSides, mergeTemplateNotes, mergeWorkoutNotes } from './legacy'
 import { migrateToCatalog } from './migrations'
 import { isNativeApp } from './native'
@@ -51,6 +52,8 @@ export interface Backup {
   /** Copies made before there was cardio don't have it. */
   cardioSessions?: CardioSession[]
   cardioLogs?: CardioLog[]
+  /** The maximum heart rate set by hand (lib/heartRate), if there is one. */
+  maxHeartRate?: MaxHeartRateSetting
 }
 
 export async function createBackup(): Promise<Backup> {
@@ -61,7 +64,18 @@ export async function createBackup(): Promise<Backup> {
     db.cardioSessions.toArray(),
     db.cardioLogs.toArray(),
   ])
-  return { app: 'strong2', version: 2, exportedAt: Date.now(), exercises, workouts, templates, cardioSessions, cardioLogs }
+  const maxHeartRate = getMaxHeartRateSetting()
+  return {
+    app: 'strong2',
+    version: 2,
+    exportedAt: Date.now(),
+    exercises,
+    workouts,
+    templates,
+    cardioSessions,
+    cardioLogs,
+    ...(maxHeartRate && { maxHeartRate }),
+  }
 }
 
 function isBackup(x: unknown): x is Backup {
@@ -101,6 +115,9 @@ export async function restoreBackup(text: string): Promise<{ workouts: number }>
     await db.cardioSessions.bulkAdd(data.cardioSessions ?? [])
     await db.cardioLogs.bulkAdd(data.cardioLogs ?? [])
   })
+  // A copy without a maximum heart rate leaves the one of this device.
+  const maxHeartRate = validSetting(data.maxHeartRate)
+  if (maxHeartRate) setMaxHeartRate(maxHeartRate)
   return { workouts: backup.workouts.length }
 }
 
