@@ -86,6 +86,13 @@ const paths = {
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  /** Filled: the heart rate to go at. */
+  heart: (
+    <path
+      d="M12 19.25s-7.25-4.3-7.25-9.65A3.95 3.95 0 0 1 12 7.35a3.95 3.95 0 0 1 7.25 2.25c0 5.35-7.25 9.65-7.25 9.65Z"
+      fill="currentColor"
+    />
+  ),
 }
 
 export type IconName = keyof typeof paths

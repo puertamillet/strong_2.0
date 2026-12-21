@@ -17,7 +17,7 @@ export interface DialogRequest {
   title: string
   message?: string
   options: DialogOption<unknown>[]
-  input?: { initial: string; placeholder?: string }
+  input?: { initial: string; placeholder?: string; numeric?: boolean }
   /** Minutes and seconds wheels, in steps of `step` seconds up to `max`. */
   duration?: { initial: number; step: number; max: number }
   resolve: (value: unknown) => void
@@ -81,6 +81,27 @@ export async function askText(title: string, initial = '', confirm = 'Guardar', 
     ],
   })
   return typeof value === 'string' && value.trim() ? value.trim() : null
+}
+
+/**
+ * Asks for a whole number, with the iPhone's number keypad. Resolves to the number, NaN if what was
+ * typed isn't one, or null if cancelled or left empty.
+ */
+export async function askWholeNumber(
+  title: string,
+  opts: { message?: string; initial?: number | null; placeholder?: string } = {},
+): Promise<number | null> {
+  const value = await show({
+    title,
+    message: opts.message,
+    input: { initial: opts.initial != null ? String(opts.initial) : '', placeholder: opts.placeholder, numeric: true },
+    options: [
+      { label: 'Guardar', value: true, style: 'primary' },
+      { label: 'Cancelar', value: false },
+    ],
+  })
+  if (typeof value !== 'string' || !value.trim()) return null
+  return /^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN
 }
 
 /** Asks for a set's target reps, typed as "6-8" or "8": the text, '' for none, or null if cancelled. */

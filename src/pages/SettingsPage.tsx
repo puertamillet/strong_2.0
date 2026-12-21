@@ -17,8 +17,10 @@ import {
 } from '../lib/backup'
 import { setBodyFigure, useBodyFigure } from '../lib/bodyFigure'
 import { exportCardioCsv } from '../lib/cardio'
+import { ZoneTable } from '../components/CardioPlan'
 import { exerciseLabel } from '../lib/exercises'
-import { fmtDate, fmtDateTime } from '../lib/format'
+import { fmtDate, fmtDateTime, fmtShortDate } from '../lib/format'
+import { askMaxHeartRate, useMaxHeartRate } from '../lib/heartRate'
 import { setKeepAwake, useKeepAwakeSetting, wakeLockSupported } from '../lib/keepAwake'
 import { isNativeApp } from '../lib/native'
 import {
@@ -104,6 +106,7 @@ export function SettingsPage() {
   const [reminderClock, setReminderClock] = useState<string | null>(null)
   const rest = useRestTimer()
   const bodyFigure = useBodyFigure()
+  const maxHeartRate = useMaxHeartRate()
   const [pushBusy, setPushBusy] = useState(false)
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [lastBackup, setLastBackup] = useState(getLastBackup)
@@ -404,6 +407,35 @@ export function SettingsPage() {
           En la ficha de cada ejercicio muestra los músculos que trabaja, y en el Panel las series de cada músculo en la
           semana.
         </p>
+      </section>
+
+      <section className="card settings-section">
+        <h2>Cardio</h2>
+        <div className="setting-row">
+          Tu máximo de pulsaciones
+          <button className="link strong" onClick={() => void askMaxHeartRate(maxHeartRate?.bpm ?? null)}>
+            {maxHeartRate ? `${maxHeartRate.bpm} ppm` : 'Ponerlo'}
+          </button>
+        </div>
+        {maxHeartRate ? (
+          <>
+            <p className="muted small-text">
+              {maxHeartRate.from
+                ? `Lo subió «${maxHeartRate.from.name}», del ${fmtShortDate(maxHeartRate.from.startedAt)}: la guardaste con unas pulsaciones máximas más altas.`
+                : 'Lo pusiste tú. Para cambiarlo, toca la cifra.'}
+            </p>
+            <ZoneTable max={maxHeartRate.bpm} />
+            <p className="muted small-text">
+              En cada paso de una sesión de cardio verás a qué pulsaciones ir según su intensidad. Si al guardar una sesión
+              pones unas pulsaciones máximas más altas que tu máximo, pasan a ser tu máximo y se recalculan todas las zonas.
+            </p>
+          </>
+        ) : (
+          <p className="muted small-text">
+            Ponlo para ver a qué pulsaciones ir en cada paso de una sesión de cardio. Si no lo sabes, se estima con tu edad:
+            208 − 0,7 × edad.
+          </p>
+        )}
       </section>
 
       {SHOW_SET_ONCE && (
